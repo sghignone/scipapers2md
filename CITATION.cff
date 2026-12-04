@@ -3,6 +3,7 @@ message: "If you use this software, please cite it as below."
 title: "scipapers2md: convert scientific-article PDFs into clean Markdown with docling"
 version: 1.0.1
 date-released: 2026-12-04
+doi: 10.5281/zenodo.24834255
 license: MIT
 repository-code: "https://github.com/sghignone/scipapers2md"
 authors:
