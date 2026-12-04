@@ -1,8 +1,13 @@
 # scipapers2md
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24834255.svg)](https://doi.org/10.5281/zenodo.24834255)
+[![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white)](#requirements)
+[![Bash](https://img.shields.io/badge/shell-Bash-4EAA25?logo=gnubash&logoColor=white)](scipapers2md_docling.sh)
+[![conda-forge](https://img.shields.io/badge/install%20with-conda--forge-green?logo=anaconda)](#requirements)
+[![Powered by docling](https://img.shields.io/badge/powered%20by-docling-blue)](https://github.com/docling-project/docling)
 [![License: MIT](https://img.shields.io/github/license/sghignone/scipapers2md)](LICENSE)
 [![Version](https://img.shields.io/github/v/release/sghignone/scipapers2md)](https://github.com/sghignone/scipapers2md/releases/latest)
+[![Last commit](https://img.shields.io/github/last-commit/sghignone/scipapers2md)](https://github.com/sghignone/scipapers2md/commits/main)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24834255.svg)](https://doi.org/10.5281/zenodo.24834255)
 
 Turn a collection of scientific-article PDFs into clean, compact Markdown that is cheap
 to read, search and feed to a large language model.
