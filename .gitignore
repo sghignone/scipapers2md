@@ -1,0 +1,20 @@
+# conversion outputs and input PDFs: never commit articles or results
+scipapers_md/
+cartella_md/
+output_md/
+*.pdf
+*.clean.md
+*.bib.md
+scipapers2md_log.tsv
+.log_*.txt
+
+# editor / OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# files for the dev branch, to be copied in after creating it (then delete this folder)
+dev_v1.1-beta/

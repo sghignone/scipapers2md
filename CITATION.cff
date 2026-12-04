@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "scipapers2md: convert scientific-article PDFs into clean Markdown with docling"
+version: 1.0.1
+date-released: 2026-12-04
+license: MIT
+repository-code: "https://github.com/OWNER/scipapers2md"
+authors:
+  - family-names: Ghignone
+    given-names: Stefano
+    orcid: "https://orcid.org/0000-0002-2033-2286"
+    affiliation: "Institute for Sustainable Plant Protection (IPSP), National Research Council (CNR), Torino, Italy"
+keywords:
+  - docling
+  - PDF
+  - Markdown
+  - scientific literature
+  - OCR
