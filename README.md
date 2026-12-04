@@ -1,5 +1,7 @@
 # scipapers2md
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24834256.svg)](https://doi.org/10.5281/zenodo.24834256)
+
 Turn a collection of scientific-article PDFs into clean, compact Markdown that is cheap
 to read, search and feed to a large language model.
 
