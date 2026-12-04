@@ -1,6 +1,8 @@
 # scipapers2md
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24834255.svg)](https://doi.org/10.5281/zenodo.24834255)
+[![License: MIT](https://img.shields.io/github/license/sghignone/scipapers2md)](LICENSE)
+[![Version](https://img.shields.io/github/v/release/sghignone/scipapers2md)](https://github.com/sghignone/scipapers2md/releases/latest)
 
 Turn a collection of scientific-article PDFs into clean, compact Markdown that is cheap
 to read, search and feed to a large language model.
