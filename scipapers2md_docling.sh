@@ -28,7 +28,8 @@
 #   clean/     <article>.clean.md   body text, cleaned, without references
 #              <article>.bib.md     the article's reference list
 #              INDEX.md             one entry per article
-#   scipapers2md_log.tsv   native/scan, image-page ratio, seconds and status per PDF
+#   scipapers2md_log.tsv   native/scan, image-page ratio, seconds (batch time / PDFs),
+#                          status and batch per PDF
 #
 # Known limits: superscripts are flattened ("10 9" for 10^9, "R 2" for R^2); figure
 # captions may interrupt a sentence; large or rotated tables can end up in one cell;
@@ -55,19 +56,29 @@
 #   OCR_LANG        tesseract languages for scans                 (default eng,ita,fra)
 #   NICE            CPU priority of docling (0 normal, 19 lowest)  (default 10)
 #   ONLY            comma-separated file-name patterns to convert (default: all PDFs)
+#   BATCHES_PER_JOB batches per parallel worker, for load balancing  (default 3)
+#   MAX_BATCH       upper limit of PDFs per docling process          (default 20)
+#
+# Batching (experimental, v1.1): several PDFs share one docling process, so the
+# layout/table models are loaded once per batch instead of once per PDF. Batch size
+#   = ceil(PDFs of that type / (JOBS x BATCHES_PER_JOB)), capped at MAX_BATCH,
+# so with few PDFs or many CPUs it falls back to 1 PDF per process (full parallelism),
+# and with many PDFs per worker it grows. PDFs are spread over the batches by page
+# count (largest first) so that batches take similar time. Natives and scans are
+# batched separately because they use different docling options.
 #
 # On shared machines JOBS is computed from the CPUs and RAM free at start-up
 # (CPUs minus the current load average, MemAvailable), and docling runs with lower
 # priority (NICE) so that other users' jobs are not slowed down.
 
-VERSION="1.0.1"
+VERSION="1.1.0-beta"
 
 # Re-run with bash when started as "sh script" (dash on Ubuntu).
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 
 set -uo pipefail
 
-usage() { sed -n '2,62p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,73p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ] && usage 0
 [ "${1:-}" = "--version" ] && { echo "scipapers2md_docling.sh $VERSION"; exit 0; }
 T0=$(date +%s)
@@ -385,7 +396,7 @@ if [ "$DRY_RUN" != 1 ]; then
   mkdir -p "$RAW_DIR"
   OUT_DIR="$(cd "$OUT_DIR" && pwd)"; RAW_DIR="$OUT_DIR/raw"; LOG="$OUT_DIR/scipapers2md_log.tsv"
   echo "Output: $OUT_DIR"
-  [ -s "$LOG" ] || printf "file\ttype\timage_page_ratio\tseconds\tstatus\n" > "$LOG"
+  [ -s "$LOG" ] || printf "file\ttype\timage_page_ratio\tseconds\tstatus\tbatch\n" > "$LOG"
 fi
 
 # --- classification -----------------------------------------------------------
@@ -395,26 +406,25 @@ fi
 classify() {
   local pdf="$1" pages big
   pages=$(pdfinfo "$pdf" 2>/dev/null | awk '/^Pages:/ {print $2}')
-  [ -n "$pages" ] && [ "$pages" -gt 0 ] || { echo "error 0"; return; }
+  [ -n "$pages" ] && [ "$pages" -gt 0 ] || { echo "error 0 0"; return; }
   big=$(pdfimages -list "$pdf" 2>/dev/null \
         | awk 'NR>2 && $4*$5 >= 1000000 {print $1}' | sort -u | wc -l)
   awk -v b="$big" -v p="$pages" -v t="$SCAN_THRESHOLD" \
-      'BEGIN { r = b/p; printf "%s %.2f\n", (r >= t ? "scan" : "native"), r }'
+      'BEGIN { r = b/p; printf "%s %.2f %d\n", (r >= t ? "scan" : "native"), r, p }'
 }
 
-convert_one() {
-  local pdf="$1" name stem kind ratio start status
-  name="$(basename "$pdf")"; stem="${name%.*}"
-  read -r kind ratio < <(classify "$pdf")
+classify_line() {   # prints: kind<TAB>ratio<TAB>pages<TAB>path
+  local kind ratio pages
+  read -r kind ratio pages < <(classify "$1")
+  printf "%s\t%s\t%s\t%s\n" "$kind" "$ratio" "$pages" "$1"
+}
 
-  if [ "$DRY_RUN" = 1 ]; then
-    printf "%-7s %s  %s\n" "$kind" "$ratio" "$name"; return
-  fi
-  if [ "$kind" = error ]; then
-    printf "%s\t%s\t%s\t0\tunreadable PDF\n" "$name" "$kind" "$ratio" >> "$LOG"
-    echo "[error] unreadable PDF: $name"; return
-  fi
-
+# Convert one batch: $1 = file holding NUL-separated PDF paths, $2 = kind, $3 = batch label.
+run_batch() {
+  local list="$1" kind="$2" label="$3" start secs status name stem n
+  local pdfs=()
+  while IFS= read -r -d '' f; do pdfs+=("$f"); done < "$list"
+  n=${#pdfs[@]}
   local common=(--from pdf --to md --image-export-mode placeholder
                 --num-threads "$THREADS" --output "$RAW_DIR")
   local opts
@@ -424,18 +434,22 @@ convert_one() {
   else
     opts=(--no-ocr)
   fi
-
   start=$(date +%s)
-  if nice -n "$NICE" docling convert "${common[@]}" "${opts[@]}" "$pdf" >"$OUT_DIR/.log_$stem.txt" 2>&1; then
-    status=ok; rm -f "$OUT_DIR/.log_$stem.txt"
-  else
-    status="ERROR (see .log_$stem.txt)"
-  fi
-  printf "%s\t%s\t%s\t%s\t%s\n" "$name" "$kind" "$ratio" "$(( $(date +%s) - start ))" "$status" >> "$LOG"
-  echo "[$kind] $status: $name"
+  nice -n "$NICE" docling convert "${common[@]}" "${opts[@]}" "${pdfs[@]}" >"$OUT_DIR/.log_$label.txt" 2>&1
+  secs=$(( $(date +%s) - start ))
+  # docling carries on after a failing PDF: judge each PDF by its output file.
+  local failed=0
+  for f in "${pdfs[@]}"; do
+    name="$(basename "$f")"; stem="${name%.*}"
+    if [ -s "$RAW_DIR/$stem.md" ]; then status=ok; else status="ERROR (see .log_$label.txt)"; failed=1; fi
+    printf "%s\t%s\t%s\t%s\t%s\t%s\n" "$name" "$kind" "$(awk -F'\t' -v f="$f" '$4==f {print $2; exit}' "$OUT_DIR/.classes.tsv")" \
+           "$(( secs / n ))" "$status" "$label ($n PDFs, ${secs}s)" >> "$LOG"
+  done
+  [ "$failed" = 1 ] || rm -f "$OUT_DIR/.log_$label.txt"
+  echo "[$kind] batch $label: $n PDFs in ${secs}s$( [ "$failed" = 1 ] && echo ' - some ERRORS')"
 }
 
-export -f classify convert_one
+export -f classify classify_line run_batch
 NICE="${NICE:-10}"
 export NICE OUT_DIR RAW_DIR THREADS SCAN_THRESHOLD DRY_RUN LOG OCR_ENGINE OCR_LANG
 export OMP_THREAD_LIMIT=1   # one thread per tesseract process: xargs provides the parallelism
@@ -448,8 +462,45 @@ if [ -n "$ONLY" ]; then
   for p in "${pats[@]}"; do name_filter+=(-o -name "$p"); done
 fi
 
+# 1) Classify all PDFs (fast, parallel).
+CLASSES="$(mktemp)"
 find "$IN_DIR" -maxdepth 1 -type f \( "${name_filter[@]}" \) -print0 \
-  | xargs -0 -r -P "$JOBS" -I{} bash -c 'convert_one "$1"' _ {}
+  | xargs -0 -r -P "$(nproc)" -I{} bash -c 'classify_line "$1"' _ {} > "$CLASSES"
+
+if [ "$DRY_RUN" = 1 ]; then
+  awk -F'\t' '{n=$4; sub(/.*\//,"",n); printf "%-7s %s  %3d pp  %s\n", $1, $2, $3, n}' "$CLASSES"
+  rm -f "$CLASSES"; exit 0
+fi
+mv "$CLASSES" "$OUT_DIR/.classes.tsv"; CLASSES="$OUT_DIR/.classes.tsv"
+
+# Unreadable PDFs go straight to the log.
+awk -F'\t' '$1=="error"{n=$4; sub(/.*\//,"",n); printf "%s\terror\t0\t0\tunreadable PDF\t-\n", n}' "$CLASSES" >> "$LOG"
+
+# 2) Build batches per type: size from CPUs (JOBS) and number of PDFs, files spread
+#    by page count, largest first, each to the batch with the fewest pages so far.
+BATCHES_PER_JOB="${BATCHES_PER_JOB:-3}"
+MAX_BATCH="${MAX_BATCH:-20}"
+BATCH_DIR="$OUT_DIR/.batches"; rm -rf "$BATCH_DIR"; mkdir -p "$BATCH_DIR"
+for kind in native scan; do
+  n=$(awk -F'\t' -v k="$kind" '$1==k' "$CLASSES" | wc -l)
+  [ "$n" -gt 0 ] || continue
+  size=$(( (n + JOBS * BATCHES_PER_JOB - 1) / (JOBS * BATCHES_PER_JOB) ))
+  [ "$size" -ge 1 ] || size=1
+  [ "$size" -le "$MAX_BATCH" ] || size=$MAX_BATCH
+  nb=$(( (n + size - 1) / size ))
+  echo "$kind: $n PDFs -> $nb batches of up to $size"
+  awk -F'\t' -v k="$kind" '$1==k {print $3"\t"$4}' "$CLASSES" | sort -t$'\t' -k1,1nr \
+    | awk -F'\t' -v nb="$nb" -v dir="$BATCH_DIR" -v k="$kind" '
+        BEGIN { for (i = 1; i <= nb; i++) load[i] = 0 }
+        { best = 1; for (i = 2; i <= nb; i++) if (load[i] < load[best]) best = i
+          load[best] += $1
+          printf "%s%c", $2, 0 >> (dir "/" k "_" sprintf("%03d", best) ".lst") }'
+done
+
+# 3) Run the batches, JOBS at a time.
+find "$BATCH_DIR" -name '*.lst' -print0 | sort -z \
+  | xargs -0 -r -P "$JOBS" -I{} bash -c 'b="$(basename "$1" .lst)"; run_batch "$1" "${b%%_*}" "$b"' _ {}
+rm -rf "$BATCH_DIR" "$CLASSES"
 
 if [ "$DRY_RUN" != 1 ]; then
   run_postprocess "$RAW_DIR" "$OUT_DIR/clean"
