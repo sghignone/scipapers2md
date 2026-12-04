@@ -47,7 +47,8 @@
 #
 # Optional variables:
 #   CONDA_ENV       conda environment name                       (default docling)
-#   JOBS            parallel conversions
+#   JOBS            parallel conversions                          (default: automatic)
+#   MAX_JOBS        upper limit for the automatic JOBS            (default 6)
 #   THREADS         threads per conversion
 #   GB_PER_JOB      estimated RAM per conversion                  (default 4)
 #   SCAN_THRESHOLD  share of pages carrying a page-sized image
@@ -56,18 +57,20 @@
 #   NICE            CPU priority of docling (0 normal, 19 lowest)  (default 10)
 #   ONLY            comma-separated file-name patterns to convert (default: all PDFs)
 #
-# On shared machines JOBS is computed from the CPUs and RAM free at start-up
-# (CPUs minus the current load average, MemAvailable), and docling runs with lower
-# priority (NICE) so that other users' jobs are not slowed down.
+# JOBS is computed from the CPUs and RAM free at start-up (CPUs minus the current
+# load average, MemAvailable), counting about 2 x THREADS cores per conversion and
+# capped at MAX_JOBS: more parallel conversions make each one slower without
+# increasing throughput. docling runs with lower priority (NICE) so that other
+# users' jobs on shared machines are not slowed down.
 
-VERSION="1.0.1"
+VERSION="1.0.2"
 
 # Re-run with bash when started as "sh script" (dash on Ubuntu).
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 
 set -uo pipefail
 
-usage() { sed -n '2,62p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,65p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ] && usage 0
 [ "${1:-}" = "--version" ] && { echo "scipapers2md_docling.sh $VERSION"; exit 0; }
 T0=$(date +%s)
@@ -86,6 +89,7 @@ SCAN_THRESHOLD="${SCAN_THRESHOLD:-0.75}"
 OCR_LANG="${OCR_LANG:-eng,ita,fra}"
 DRY_RUN="${DRY_RUN:-0}"
 GB_PER_JOB="${GB_PER_JOB:-4}"
+MAX_JOBS="${MAX_JOBS:-6}"
 ONLY="${ONLY:-}"
 
 # --- conda environment ------------------------------------------------------
@@ -371,9 +375,14 @@ FREE_CORES=$(( CORES - LOAD )); [ "$FREE_CORES" -ge 1 ] || FREE_CORES=1
 RAM_GB=$(awk '/^MemAvailable:/ {print int($2/1048576)}' /proc/meminfo)
 THREADS="${THREADS:-$(( FREE_CORES >= 32 ? 8 : 4 ))}"
 if [ -z "${JOBS:-}" ]; then
-  by_cpu=$(( (FREE_CORES - 1) / THREADS ))
+  # Each docling process runs layout and table models side by side, so it uses about
+  # twice THREADS cores. On a 192-CPU shared server, 4 parallel conversions gave
+  # 31 s/paper while the previous uncapped automatic setting (about 17) gave 48 s/paper:
+  # beyond a few jobs they only slow each other down, hence the MAX_JOBS cap.
+  by_cpu=$(( (FREE_CORES - 1) / (2 * THREADS) ))
   by_ram=$(( (RAM_GB - 2) / GB_PER_JOB ))
   JOBS=$(( by_cpu < by_ram ? by_cpu : by_ram ))
+  [ "$JOBS" -le "$MAX_JOBS" ] || JOBS=$MAX_JOBS
   [ "$JOBS" -ge 1 ] || JOBS=1
 fi
 

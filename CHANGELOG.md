@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.2] - 2026-12-04
+- Automatic parallelism counts ~2 x THREADS cores per docling process and is capped
+  at `MAX_JOBS` (default 6). On a shared 192-CPU server, 4 parallel conversions gave
+  31 s/paper (10 papers), the previous uncapped automatic setting 48 s/paper (65 papers).
+
 ## [1.0.1] - 2026-12-04
 - Parallelism sized on free CPUs (CPUs minus load average) and available RAM, for
   shared multi-user servers.

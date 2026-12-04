@@ -69,10 +69,12 @@ Default: `<pdf_folder>/scipapers_md/<host>_<date-time>/`
 ## Parallelism and shared machines
 
 The number of parallel conversions is computed from the CPUs and RAM that are free when
-the run starts (CPUs minus the current load average, `MemAvailable`), and docling runs
-with lower CPU priority (`NICE`, default 10), so the script can be used on multi-user
-servers without slowing down other users. All defaults can be overridden with
-environment variables (`JOBS`, `THREADS`, `GB_PER_JOB`, `SCAN_THRESHOLD`, `OCR_LANG`,
+the run starts (CPUs minus the current load average, `MemAvailable`), counting about
+2 × `THREADS` cores per conversion and capped at `MAX_JOBS` (default 6): in benchmarks
+on a 192-CPU shared server, more parallel conversions made each one slower without
+increasing throughput. docling runs with lower CPU priority (`NICE`, default 10), so the
+script can be used on multi-user servers without slowing down other users. All defaults can be overridden with
+environment variables (`JOBS`, `MAX_JOBS`, `THREADS`, `GB_PER_JOB`, `SCAN_THRESHOLD`, `OCR_LANG`,
 `NICE`, `CONDA_ENV`); see `-h`.
 
 ## Known limits
