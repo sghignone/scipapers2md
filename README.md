@@ -1,2 +1,97 @@
 # scipapers2md
-description
+
+Turn a collection of scientific-article PDFs into clean, compact Markdown that is cheap
+to read, search and feed to a large language model.
+
+`scipapers2md_docling.sh` is a single Bash script built on
+[docling](https://github.com/docling-project/docling). For every PDF in a folder it:
+
+1. **classifies** the article as born-digital (native text) or scanned, from the share
+   of pages that are full-page images;
+2. **converts** it with docling: native PDFs without OCR (exact text, numbers and
+   symbols), scans with layout-aware tesseract OCR (English, Italian, French) so that
+   two-column layouts are read in the right order; figures become placeholders;
+3. **cleans** the Markdown: wrongly decoded symbols (minus sign, B+/B−), OCR slips
+   such as "ef al.", detached accents in author names, download watermarks and
+   publisher boilerplate;
+4. **splits off the reference list** of each article into its own file;
+5. **writes `INDEX.md`**: title, year, DOI, keywords, start of the abstract and token
+   size of every article, to choose which papers to open.
+
+## Requirements
+
+- Linux (laptop, workstation or multi-user server), Bash.
+- conda (Miniforge, Miniconda or Anaconda).
+
+The script checks for a conda environment called `docling` and, if it is missing,
+creates it:
+
+```bash
+conda create -y -n docling conda-forge::docling conda-forge::poppler \
+                           conda-forge::tesseract conda-forge::tesserocr
+```
+
+The environment is activated for the run and deactivated at the end. The embedded
+Python cleaning step runs with the environment's interpreter, never the system Python.
+
+## Quick start
+
+```bash
+bash scipapers2md_docling.sh -h                         # full help
+DRY_RUN=1 bash scipapers2md_docling.sh /path/to/pdfs    # check native/scan classification
+bash scipapers2md_docling.sh /path/to/pdfs              # convert everything
+```
+
+Other modes:
+
+```bash
+# (re)convert some PDFs into an existing run
+ONLY='paper1.pdf,Smith2003*' bash scipapers2md_docling.sh /path/to/pdfs /path/to/run
+
+# redo only cleaning, reference split and index on an existing run
+bash scipapers2md_docling.sh --postprocess /path/to/run
+```
+
+## Output
+
+Default: `<pdf_folder>/scipapers_md/<host>_<date-time>/`
+
+| Path | Content |
+|---|---|
+| `raw/` | docling Markdown as produced (can be deleted once `clean/` is checked) |
+| `clean/<article>.clean.md` | body text, cleaned, without references |
+| `clean/<article>.bib.md` | the article's reference list |
+| `clean/INDEX.md` | one entry per article |
+| `scipapers2md_log.tsv` | native/scan, image-page ratio, seconds and status per PDF |
+
+## Parallelism and shared machines
+
+The number of parallel conversions is computed from the CPUs and RAM that are free when
+the run starts (CPUs minus the current load average, `MemAvailable`), and docling runs
+with lower CPU priority (`NICE`, default 10), so the script can be used on multi-user
+servers without slowing down other users. All defaults can be overridden with
+environment variables (`JOBS`, `THREADS`, `GB_PER_JOB`, `SCAN_THRESHOLD`, `OCR_LANG`,
+`NICE`, `CONDA_ENV`); see `-h`.
+
+## Known limits
+
+- Superscripts are flattened ("10 9" for 10⁹, "R 2" for R²).
+- Figure captions may interrupt a sentence at column or page breaks.
+- Large or rotated tables can end up in a single cell.
+- OCR of scans can still misread digits and units: check numbers against the PDF.
+
+## Versions
+
+- `main`: stable releases (tagged `vX.Y.Z`, archived on Zenodo with a DOI).
+- `dev`: development version (currently 1.1-beta: several PDFs per docling process).
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## Citation
+
+If you use this script, please cite it using the metadata in
+[CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button).
+
+## License
+
+See [LICENSE](LICENSE).

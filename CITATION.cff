@@ -4,7 +4,7 @@ title: "scipapers2md: convert scientific-article PDFs into clean Markdown with d
 version: 1.0.1
 date-released: 2026-12-04
 license: MIT
-repository-code: "https://github.com/OWNER/scipapers2md"
+repository-code: "https://github.com/sghignone/scipapers2md"
 authors:
   - family-names: Ghignone
     given-names: Stefano
