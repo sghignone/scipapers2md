@@ -80,9 +80,45 @@ the run starts (CPUs minus the current load average, `MemAvailable`), counting a
 2 × `THREADS` cores per conversion and capped at `MAX_JOBS` (default 6): in benchmarks
 on a 192-CPU shared server, more parallel conversions made each one slower without
 increasing throughput. docling runs with lower CPU priority (`NICE`, default 10), so the
-script can be used on multi-user servers without slowing down other users. All defaults can be overridden with
-environment variables (`JOBS`, `MAX_JOBS`, `THREADS`, `GB_PER_JOB`, `SCAN_THRESHOLD`, `OCR_LANG`,
-`NICE`, `CONDA_ENV`); see `-h`.
+script can be used on multi-user servers without slowing down other users. All defaults can be overridden,
+see [Options](#options).
+
+## Options
+
+Options are environment variables set in front of the command, e.g.
+`JOBS=4 OCR_LANG=eng bash scipapers2md_docling.sh /path/to/pdfs`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ONLY` | all PDFs | Convert only the PDFs whose file name matches one of these comma-separated patterns (shell wildcards `*` and `?`, case-sensitive), e.g. `ONLY='erab388.pdf,Smith2003*,1-s2.0-*'`. |
+| `DRY_RUN` | `0` | `1` = only classify the PDFs as native or scan, convert nothing. |
+| `JOBS` | automatic | Parallel conversions (see above). |
+| `MAX_JOBS` | `6` | Upper limit for the automatic `JOBS`. |
+| `THREADS` | `8` on ≥ 32 free CPUs, else `4` | Threads per conversion. |
+| `GB_PER_JOB` | `4` | Estimated RAM per conversion, used to compute `JOBS`. |
+| `SCAN_THRESHOLD` | `0.75` | Share of pages with a page-sized image above which a PDF is treated as a scan. |
+| `OCR_LANG` | `eng,ita,fra` | Tesseract languages for scans (must be installed in the env). |
+| `NICE` | `10` | CPU priority of docling (0 normal, 19 lowest). |
+| `CONDA_ENV` | `docling` | Name of the conda environment to use or create. |
+
+### Converting a subset with `ONLY`
+
+- **Into a new run**: give no output folder; only the matching PDFs are converted.
+  ```bash
+  ONLY='1-s2.0-*' bash scipapers2md_docling.sh /path/to/pdfs
+  ```
+- **Into an existing run** (e.g. to redo PDFs that failed or were misclassified): give
+  the run folder as second argument. The matching PDFs are converted again into
+  `raw/` (replacing their previous Markdown), their lines are appended to the log, and
+  `clean/` and `INDEX.md` are rebuilt for the **whole** run.
+  ```bash
+  ONLY='erab388.pdf,1998_Migheli*' bash scipapers2md_docling.sh /path/to/pdfs /path/to/run
+  ```
+- **Check first** which files a pattern selects, without converting:
+  ```bash
+  DRY_RUN=1 ONLY='Smith2003*' bash scipapers2md_docling.sh /path/to/pdfs
+  ```
+- Quote the patterns (`'...'`), otherwise the shell expands `*` before the script sees it.
 
 ## Known limits
 
