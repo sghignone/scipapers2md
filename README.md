@@ -27,6 +27,8 @@ to read, search and feed to a large language model.
 5. **writes `INDEX.md`**: title, year, DOI, keywords, start of the abstract and token
    size of every article, to choose which papers to open.
 
+![scipapers2md at a glance: classify, convert with docling, clean, split references, index](docs/scipapers2md_infographic.png)
+
 ## Requirements
 
 - Linux (laptop, workstation or multi-user server), Bash.
