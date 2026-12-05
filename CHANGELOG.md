@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.3] - 2026-12-05
+- Documentation only: README section "Options" listing every variable, including
+  `ONLY` and `DRY_RUN`, with examples for converting a subset of PDFs.
+- `CITATION.cff` gains an abstract, used by Zenodo as the record description.
+
 ## [1.0.2] - 2026-12-04
 - Automatic parallelism counts ~2 x THREADS cores per docling process and is capped
   at `MAX_JOBS` (default 6). On a shared 192-CPU server, 4 parallel conversions gave

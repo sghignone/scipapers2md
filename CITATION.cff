@@ -1,9 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "scipapers2md: convert scientific-article PDFs into clean Markdown with docling"
-version: 1.0.2
-date-released: 2026-12-04
+version: 1.0.3
+date-released: 2026-12-05
 doi: 10.5281/zenodo.24834255
+abstract: "A Bash script built on docling that turns a folder of scientific-article PDFs, born-digital or scanned, into clean, compact Markdown: cheap to read, search and feed to LLMs."
 license: MIT
 repository-code: "https://github.com/sghignone/scipapers2md"
 authors:

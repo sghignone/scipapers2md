@@ -63,7 +63,7 @@
 # increasing throughput. docling runs with lower priority (NICE) so that other
 # users' jobs on shared machines are not slowed down.
 
-VERSION="1.0.2"
+VERSION="1.0.3"
 
 # Re-run with bash when started as "sh script" (dash on Ubuntu).
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
