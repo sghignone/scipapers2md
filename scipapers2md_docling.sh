@@ -23,7 +23,7 @@
 #                                                      # (re)convert some PDFs into an existing run
 #   scipapers2md_docling.sh --postprocess <run>        # redo only steps 3-5 on <run>/raw
 #
-# Output (default <pdf_folder>/scipapers_md/<host>_<date-time>):
+# Output (default <pdf_folder>/scipapers2md_<host>_<date-time>):
 #   raw/       docling Markdown as produced (can be deleted once clean/ is checked)
 #   clean/     <article>.clean.md   body text, cleaned, without references
 #              <article>.bib.md     the article's reference list
@@ -63,7 +63,7 @@
 # increasing throughput. docling runs with lower priority (NICE) so that other
 # users' jobs on shared machines are not slowed down.
 
-VERSION="1.0.3"
+VERSION="1.0.4"
 
 # Re-run with bash when started as "sh script" (dash on Ubuntu).
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
@@ -82,7 +82,7 @@ if [ "$1" = "--postprocess" ]; then
   RUN_DIR="$(cd "${2:-}" 2>/dev/null && pwd)" || { echo "Run folder not found: ${2:-}" >&2; exit 1; }
 else
   IN_DIR="$(cd "$1" 2>/dev/null && pwd)" || { echo "Folder not found: $1" >&2; exit 1; }
-  OUT_DIR="${2:-$IN_DIR/scipapers_md/$(hostname -s)_$(date +%Y%m%d-%H%M%S)}"
+  OUT_DIR="${2:-$IN_DIR/scipapers2md_$(hostname -s)_$(date +%Y%m%d-%H%M%S)}"
 fi
 CONDA_ENV="${CONDA_ENV:-docling}"
 SCAN_THRESHOLD="${SCAN_THRESHOLD:-0.75}"

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.4] - 2026-12-08
+- Default output folder simplified: runs are written to
+  `<pdf_folder>/scipapers2md_<host>_<date-time>/` instead of
+  `<pdf_folder>/scipapers_md/<host>_<date-time>/`. Existing runs are not moved;
+  an explicit output folder, `ONLY` and `--postprocess` work as before.
+
 ## [1.0.3] - 2026-12-05
 - Documentation only: README section "Options" listing every variable, including
   `ONLY` and `DRY_RUN`, with examples for converting a subset of PDFs.

@@ -1,5 +1,6 @@
 # conversion outputs and input PDFs: never commit articles or results
 scipapers_md/
+scipapers2md_*/
 cartella_md/
 output_md/
 *.pdf

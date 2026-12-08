@@ -65,7 +65,7 @@ bash scipapers2md_docling.sh --postprocess /path/to/run
 
 ## Output
 
-Default: `<pdf_folder>/scipapers_md/<host>_<date-time>/`
+Default: `<pdf_folder>/scipapers2md_<host>_<date-time>/`
 
 | Path | Content |
 |---|---|
