@@ -50,8 +50,8 @@ Python cleaning step runs with the environment's interpreter, never the system P
 ```bash
 bash scipapers2md_docling.sh -h                         # full help
 DRY_RUN=1 bash scipapers2md_docling.sh /path/to/pdfs    # check native/scan classification
-bash scipapers2md_docling.sh /path/to/pdfs              # convert everything
-bash scipapers2md_docling.sh /path/to/pdfs              # later: convert only new PDFs
+bash scipapers2md_docling.sh /path/to/pdfs              # convert all PDFs; run it again
+                                                        # later to convert only new ones
 ```
 
 Other modes:
