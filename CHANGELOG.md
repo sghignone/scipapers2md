@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.6] - 2026-12-17
+- Fixed default output folder `<pdf_folder>/scipapers2md/` instead of a new
+  `scipapers2md_<host>_<date-time>/` per run: running again on the same folder converts
+  only the new PDFs. Earlier runs are not moved; an explicit output folder works as before.
+- The log gains `date` and `host` columns; logs from earlier versions get the new header.
+
 ## [1.0.5] - 2026-12-17
 - Incremental runs: with an existing run as output folder, PDFs that already have
   `raw/<name>.md` or `clean/<name>.clean.md` are skipped, so new PDFs can be added to a

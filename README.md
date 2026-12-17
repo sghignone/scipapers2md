@@ -51,24 +51,25 @@ Python cleaning step runs with the environment's interpreter, never the system P
 bash scipapers2md_docling.sh -h                         # full help
 DRY_RUN=1 bash scipapers2md_docling.sh /path/to/pdfs    # check native/scan classification
 bash scipapers2md_docling.sh /path/to/pdfs              # convert everything
+bash scipapers2md_docling.sh /path/to/pdfs              # later: convert only new PDFs
 ```
 
 Other modes:
 
 ```bash
-# add new PDFs to an existing run: already converted PDFs are skipped
-bash scipapers2md_docling.sh /path/to/pdfs /path/to/run
+# (re)convert some PDFs, even if already converted
+ONLY='paper1.pdf,Smith2003*' bash scipapers2md_docling.sh /path/to/pdfs
 
-# (re)convert some PDFs into an existing run
-ONLY='paper1.pdf,Smith2003*' bash scipapers2md_docling.sh /path/to/pdfs /path/to/run
+# write to another output folder (e.g. two machines sharing one PDF folder)
+bash scipapers2md_docling.sh /path/to/pdfs /path/to/output
 
-# redo only cleaning, reference split and index on an existing run
-bash scipapers2md_docling.sh --postprocess /path/to/run
+# redo only cleaning, reference split and index
+bash scipapers2md_docling.sh --postprocess /path/to/pdfs/scipapers2md
 ```
 
 ## Output
 
-Default: `<pdf_folder>/scipapers2md_<host>_<date-time>/`
+Default: `<pdf_folder>/scipapers2md/`
 
 | Path | Content |
 |---|---|
@@ -76,7 +77,7 @@ Default: `<pdf_folder>/scipapers2md_<host>_<date-time>/`
 | `clean/<article>.clean.md` | body text, cleaned, without references |
 | `clean/<article>.bib.md` | the article's reference list |
 | `clean/INDEX.md` | one entry per article |
-| `scipapers2md_log.tsv` | native/scan, image-page ratio, seconds and status per PDF |
+| `scipapers2md_log.tsv` | native/scan, image-page ratio, seconds, status, date and host of every conversion |
 
 ## Parallelism and shared machines
 
@@ -96,7 +97,7 @@ Options are environment variables set in front of the command, e.g.
 | Variable | Default | Meaning |
 |---|---|---|
 | `ONLY` | all PDFs | Convert only the PDFs whose file name matches one of these comma-separated patterns (shell wildcards `*` and `?`, case-sensitive), e.g. `ONLY='erab388.pdf,Smith2003*,1-s2.0-*'`. |
-| `FORCE` | `0` | `1` = reconvert PDFs already converted in the run given as output folder. |
+| `FORCE` | `0` | `1` = reconvert PDFs already converted in the output folder. |
 | `DRY_RUN` | `0` | `1` = only classify the PDFs as native or scan, convert nothing. |
 | `JOBS` | automatic | Parallel conversions (see above). |
 | `MAX_JOBS` | `6` | Upper limit for the automatic `JOBS`. |
@@ -107,31 +108,22 @@ Options are environment variables set in front of the command, e.g.
 | `NICE` | `10` | CPU priority of docling (0 normal, 19 lowest). |
 | `CONDA_ENV` | `docling` | Name of the conda environment to use or create. |
 
-### Adding PDFs to an existing run
+### Adding PDFs later
 
-Give the run folder as second argument. PDFs that already have `raw/<name>.md` or
-`clean/<name>.clean.md` are skipped, the new ones are converted, and `INDEX.md` is
-rebuilt listing every article in `clean/` (also those whose `raw/` file was deleted).
-Use `FORCE=1` to reconvert everything, e.g. after a docling update. A PDF replaced
-by a different one with the same file name is skipped: reconvert it with `ONLY`.
-
-```bash
-bash scipapers2md_docling.sh /path/to/pdfs /path/to/run
-```
+Run the script again on the same folder. PDFs that already have `raw/<name>.md` or
+`clean/<name>.clean.md` in the output folder are skipped, the new ones are converted,
+and `INDEX.md` is rebuilt listing every article in `clean/` (also those whose `raw/`
+file was deleted). Use `FORCE=1` to reconvert everything, e.g. after a docling update.
+A PDF replaced by a different one with the same file name is skipped: reconvert it
+with `ONLY`. Do not run two conversions into the same output folder at the same time.
 
 ### Converting a subset with `ONLY`
 
-- **Into a new run**: give no output folder; only the matching PDFs are converted.
+- Only the matching PDFs are converted, **even if already done** (e.g. to redo PDFs
+  that failed or were misclassified): their Markdown in `raw/` is replaced, their lines
+  are appended to the log, and `clean/` and `INDEX.md` are rebuilt for all articles.
   ```bash
-  ONLY='1-s2.0-*' bash scipapers2md_docling.sh /path/to/pdfs
-  ```
-- **Into an existing run** (e.g. to redo PDFs that failed or were misclassified): give
-  the run folder as second argument. The matching PDFs are converted again, even if
-  already done, into
-  `raw/` (replacing their previous Markdown), their lines are appended to the log, and
-  `clean/` and `INDEX.md` are rebuilt for the **whole** run.
-  ```bash
-  ONLY='erab388.pdf,1998_Migheli*' bash scipapers2md_docling.sh /path/to/pdfs /path/to/run
+  ONLY='erab388.pdf,1998_Migheli*' bash scipapers2md_docling.sh /path/to/pdfs
   ```
 - **Check first** which files a pattern selects, without converting:
   ```bash

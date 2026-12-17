@@ -17,20 +17,20 @@
 #      size of every article, to choose which papers to open.
 #
 # Usage (from any folder):
-#   scipapers2md_docling.sh <pdf_folder> [output_folder]
+#   scipapers2md_docling.sh <pdf_folder> [output_folder]  # run again to add new PDFs
 #   DRY_RUN=1 scipapers2md_docling.sh <pdf_folder>     # only show native/scan classification
-#   scipapers2md_docling.sh <pdf_folder> <existing_run>  # add only new PDFs to a run
-#   ONLY='paper1.pdf,Smith2003*' scipapers2md_docling.sh <pdf_folder> <existing_run>
-#                                                      # (re)convert some PDFs into an existing run
-#   scipapers2md_docling.sh --postprocess <run>        # redo only steps 3-5 on <run>/raw
+#   ONLY='paper1.pdf,Smith2003*' scipapers2md_docling.sh <pdf_folder>
+#                                                      # (re)convert some PDFs
+#   scipapers2md_docling.sh --postprocess <output>     # redo only steps 3-5 on <output>/raw
 #
-# Output (default <pdf_folder>/scipapers2md_<host>_<date-time>):
+# Output (default <pdf_folder>/scipapers2md):
 #   raw/       docling Markdown as produced (can be deleted once clean/ is checked;
 #              --postprocess can then no longer re-clean those articles)
 #   clean/     <article>.clean.md   body text, cleaned, without references
 #              <article>.bib.md     the article's reference list
 #              INDEX.md             one entry per article
-#   scipapers2md_log.tsv   native/scan, image-page ratio, seconds and status per PDF
+#   scipapers2md_log.tsv   native/scan, image-page ratio, seconds, status, date and
+#                          host of every conversion
 #
 # Known limits: superscripts are flattened ("10 9" for 10^9, "R 2" for R^2); figure
 # captions may interrupt a sentence; large or rotated tables can end up in one cell;
@@ -61,9 +61,9 @@
 #                   matching PDFs are converted even if already done
 #   FORCE           1 = reconvert PDFs already converted in the run   (default 0)
 #
-# Incremental runs: with an existing run as output folder, PDFs that already have
-# raw/<name>.md or clean/<name>.clean.md are skipped; INDEX.md always lists every
-# article in clean/.
+# Incremental runs: PDFs that already have raw/<name>.md or clean/<name>.clean.md
+# in the output folder are skipped, so running again on the same folder converts
+# only the new PDFs; INDEX.md always lists every article in clean/.
 #
 # JOBS is computed from the CPUs and RAM free at start-up (CPUs minus the current
 # load average, MemAvailable), counting about 2 x THREADS cores per conversion and
@@ -71,7 +71,7 @@
 # increasing throughput. docling runs with lower priority (NICE) so that other
 # users' jobs on shared machines are not slowed down.
 
-VERSION="1.0.5"
+VERSION="1.0.6"
 
 # Re-run with bash when started as "sh script" (dash on Ubuntu).
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
@@ -90,7 +90,7 @@ if [ "$1" = "--postprocess" ]; then
   RUN_DIR="$(cd "${2:-}" 2>/dev/null && pwd)" || { echo "Run folder not found: ${2:-}" >&2; exit 1; }
 else
   IN_DIR="$(cd "$1" 2>/dev/null && pwd)" || { echo "Folder not found: $1" >&2; exit 1; }
-  OUT_DIR="${2:-$IN_DIR/scipapers2md_$(hostname -s)_$(date +%Y%m%d-%H%M%S)}"
+  OUT_DIR="${2:-$IN_DIR/scipapers2md}"
 fi
 CONDA_ENV="${CONDA_ENV:-docling}"
 SCAN_THRESHOLD="${SCAN_THRESHOLD:-0.75}"
@@ -410,7 +410,8 @@ if [ "$DRY_RUN" != 1 ]; then
   mkdir -p "$RAW_DIR"
   OUT_DIR="$(cd "$OUT_DIR" && pwd)"; RAW_DIR="$OUT_DIR/raw"; LOG="$OUT_DIR/scipapers2md_log.tsv"
   echo "Output: $OUT_DIR"
-  [ -s "$LOG" ] || printf "file\ttype\timage_page_ratio\tseconds\tstatus\n" > "$LOG"
+  [ -s "$LOG" ] || printf "file\ttype\timage_page_ratio\tseconds\tstatus\tdate\thost\n" > "$LOG"
+  head -1 "$LOG" | grep -q 'host$' || sed -i '1s/$/\tdate\thost/' "$LOG"   # log from <= 1.0.5
 fi
 
 # --- classification -----------------------------------------------------------
@@ -440,7 +441,7 @@ convert_one() {
     printf "%-7s %s  %s\n" "$kind" "$ratio" "$name"; return
   fi
   if [ "$kind" = error ]; then
-    printf "%s\t%s\t%s\t0\tunreadable PDF\n" "$name" "$kind" "$ratio" >> "$LOG"
+    printf "%s\t%s\t%s\t0\tunreadable PDF\t%s\t%s\n" "$name" "$kind" "$ratio" "$(date '+%F %R')" "$HOST" >> "$LOG"
     echo "[error] unreadable PDF: $name"; return
   fi
 
@@ -460,13 +461,14 @@ convert_one() {
   else
     status="ERROR (see .log_$stem.txt)"
   fi
-  printf "%s\t%s\t%s\t%s\t%s\n" "$name" "$kind" "$ratio" "$(( $(date +%s) - start ))" "$status" >> "$LOG"
+  printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$name" "$kind" "$ratio" "$(( $(date +%s) - start ))" "$status" "$(date '+%F %R')" "$HOST" >> "$LOG"
   echo "[$kind] $status: $name"
 }
 
 export -f classify convert_one
 NICE="${NICE:-10}"
-export NICE OUT_DIR RAW_DIR THREADS SCAN_THRESHOLD DRY_RUN LOG OCR_ENGINE OCR_LANG ONLY FORCE
+HOST="$(hostname -s)"
+export NICE OUT_DIR RAW_DIR THREADS SCAN_THRESHOLD DRY_RUN LOG OCR_ENGINE OCR_LANG ONLY FORCE HOST
 export OMP_THREAD_LIMIT=1   # one thread per tesseract process: xargs provides the parallelism
 
 # File selection: all PDFs, or only those matching the ONLY patterns.
