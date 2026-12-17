@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.5] - 2026-12-17
+- Incremental runs: with an existing run as output folder, PDFs that already have
+  `raw/<name>.md` or `clean/<name>.clean.md` are skipped, so new PDFs can be added to a
+  folder and converted alone. `FORCE=1` reconverts everything; `ONLY` still reconverts
+  the matching PDFs.
+- `INDEX.md` is built from every article in `clean/`, so it stays complete when `raw/`
+  has been deleted.
+
 ## [1.0.4] - 2026-12-08
 - Default output folder simplified: runs are written to
   `<pdf_folder>/scipapers2md_<host>_<date-time>/` instead of

@@ -19,12 +19,14 @@
 # Usage (from any folder):
 #   scipapers2md_docling.sh <pdf_folder> [output_folder]
 #   DRY_RUN=1 scipapers2md_docling.sh <pdf_folder>     # only show native/scan classification
+#   scipapers2md_docling.sh <pdf_folder> <existing_run>  # add only new PDFs to a run
 #   ONLY='paper1.pdf,Smith2003*' scipapers2md_docling.sh <pdf_folder> <existing_run>
 #                                                      # (re)convert some PDFs into an existing run
 #   scipapers2md_docling.sh --postprocess <run>        # redo only steps 3-5 on <run>/raw
 #
 # Output (default <pdf_folder>/scipapers2md_<host>_<date-time>):
-#   raw/       docling Markdown as produced (can be deleted once clean/ is checked)
+#   raw/       docling Markdown as produced (can be deleted once clean/ is checked;
+#              --postprocess can then no longer re-clean those articles)
 #   clean/     <article>.clean.md   body text, cleaned, without references
 #              <article>.bib.md     the article's reference list
 #              INDEX.md             one entry per article
@@ -55,7 +57,13 @@
 #                   above which a PDF is treated as a scan        (default 0.75)
 #   OCR_LANG        tesseract languages for scans                 (default eng,ita,fra)
 #   NICE            CPU priority of docling (0 normal, 19 lowest)  (default 10)
-#   ONLY            comma-separated file-name patterns to convert (default: all PDFs)
+#   ONLY            comma-separated file-name patterns to convert (default: all PDFs);
+#                   matching PDFs are converted even if already done
+#   FORCE           1 = reconvert PDFs already converted in the run   (default 0)
+#
+# Incremental runs: with an existing run as output folder, PDFs that already have
+# raw/<name>.md or clean/<name>.clean.md are skipped; INDEX.md always lists every
+# article in clean/.
 #
 # JOBS is computed from the CPUs and RAM free at start-up (CPUs minus the current
 # load average, MemAvailable), counting about 2 x THREADS cores per conversion and
@@ -63,7 +71,7 @@
 # increasing throughput. docling runs with lower priority (NICE) so that other
 # users' jobs on shared machines are not slowed down.
 
-VERSION="1.0.4"
+VERSION="1.0.5"
 
 # Re-run with bash when started as "sh script" (dash on Ubuntu).
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
@@ -91,6 +99,7 @@ DRY_RUN="${DRY_RUN:-0}"
 GB_PER_JOB="${GB_PER_JOB:-4}"
 MAX_JOBS="${MAX_JOBS:-6}"
 ONLY="${ONLY:-}"
+FORCE="${FORCE:-0}"
 
 # --- conda environment ------------------------------------------------------
 # conda is not initialised inside scripts: source conda.sh from the installation found.
@@ -309,7 +318,6 @@ def main():
     raw = Path(sys.argv[1]).resolve()
     out = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else raw.parent / "clean"
     out.mkdir(parents=True, exist_ok=True)
-    rows = []
     for f in sorted(raw.glob("*.md")):
         if f.name.endswith((".bib.md", ".clean.md")) or f.name == "INDEX.md":
             continue
@@ -319,8 +327,16 @@ def main():
             body = body.rstrip() + f"\n\n<!-- references moved to {f.stem}.bib.md -->\n"
             (out / f"{f.stem}.bib.md").write_text(refs, encoding="utf-8")
         (out / f"{f.stem}.clean.md").write_text(body, encoding="utf-8")
-        title, year, doi, kw, snip = extract_meta(body, f.stem)
-        rows.append((f"{f.stem}.clean.md", title, year, doi, kw, snip, tokens(body), tokens(refs)))
+
+    # The index covers every article in clean/, also those whose raw/ file was deleted.
+    rows = []
+    for c in sorted(out.glob("*.clean.md")):
+        stem = c.name[:-len(".clean.md")]
+        body = c.read_text(encoding="utf-8", errors="replace")
+        bib = out / f"{stem}.bib.md"
+        refs = bib.read_text(encoding="utf-8", errors="replace") if bib.exists() else ""
+        title, year, doi, kw, snip = extract_meta(body, stem)
+        rows.append((c.name, title, year, doi, kw, snip, tokens(body), tokens(refs)))
 
     lines = ["# Index of converted papers", "",
              f"{len(rows)} papers. Tokens are estimates (characters/4). "
@@ -334,7 +350,7 @@ def main():
             lines.append(f"- abstract: {snip}")
         lines.append("")
     (out / "INDEX.md").write_text("\n".join(lines), encoding="utf-8")
-    print(f"{len(rows)} files cleaned -> {out}  (INDEX.md written)")
+    print(f"clean/ updated -> {out}  (INDEX.md: {len(rows)} articles)")
 
 
 if __name__ == "__main__":
@@ -414,6 +430,10 @@ classify() {
 convert_one() {
   local pdf="$1" name stem kind ratio start status
   name="$(basename "$pdf")"; stem="${name%.*}"
+  if [ "$FORCE" != 1 ] && [ -z "$ONLY" ] &&
+     { [ -s "$RAW_DIR/$stem.md" ] || [ -s "$OUT_DIR/clean/$stem.clean.md" ]; }; then
+    echo "[skip] already converted: $name"; return
+  fi
   read -r kind ratio < <(classify "$pdf")
 
   if [ "$DRY_RUN" = 1 ]; then
@@ -446,7 +466,7 @@ convert_one() {
 
 export -f classify convert_one
 NICE="${NICE:-10}"
-export NICE OUT_DIR RAW_DIR THREADS SCAN_THRESHOLD DRY_RUN LOG OCR_ENGINE OCR_LANG
+export NICE OUT_DIR RAW_DIR THREADS SCAN_THRESHOLD DRY_RUN LOG OCR_ENGINE OCR_LANG ONLY FORCE
 export OMP_THREAD_LIMIT=1   # one thread per tesseract process: xargs provides the parallelism
 
 # File selection: all PDFs, or only those matching the ONLY patterns.
